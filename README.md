@@ -4,7 +4,6 @@ Manage parking from one dashboard: assign slots as vehicles arrive, calculate fe
 
 **At a glance:** parking and vehicle management · live analytics · computer vision · MongoDB-backed history
 
-LPU CSE494 CA2 project.
 
 ## Features
 
