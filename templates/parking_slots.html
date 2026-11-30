@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Parking Slots{% endblock %}
+{% block page_title %}<i class="bi bi-grid-3x3-gap me-2"></i>Parking Slots{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div class="d-flex gap-2 flex-wrap">
+    <select class="form-select form-select-dark" id="filter-status" style="width:auto">
+      <option value="">All Status</option>
+      <option value="available">Available</option>
+      <option value="occupied">Occupied</option>
+      <option value="reserved">Reserved</option>
+      <option value="maintenance">Maintenance</option>
+    </select>
+    <select class="form-select form-select-dark" id="filter-zone" style="width:auto">
+      <option value="">All Zones</option>
+    </select>
+    <div class="d-flex gap-1">
+      <button class="btn btn-sm btn-outline-secondary" id="view-grid" onclick="setView('grid')" title="Grid View"><i class="bi bi-grid-3x3"></i></button>
+      <button class="btn btn-sm btn-outline-secondary" id="view-list" onclick="setView('list')" title="List View"><i class="bi bi-list-ul"></i></button>
+    </div>
+  </div>
+  <button class="btn btn-primary-custom" onclick="openSlotModal()">
+    <i class="bi bi-plus-lg me-1"></i> Add Slot
+  </button>
+</div>
+
+<!-- Grid View -->
+<div id="slots-grid" class="slot-grid"></div>
+
+<!-- List View (hidden by default) -->
+<div id="slots-list" class="card-dark" style="display:none">
+  <div class="card-dark-body p-0">
+    <div class="table-responsive">
+      <table class="table-dark-custom">
+        <thead>
+          <tr><th>Slot #</th><th>Zone</th><th>Floor</th><th>Status</th><th>Vehicle Type</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="slots-list-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Slot Modal -->
+<div class="modal fade" id="slotModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-dark">
+      <div class="modal-header">
+        <h5 class="modal-title" id="slotModalTitle">Add Slot</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="slot-id"/>
+        <div class="mb-3">
+          <label class="form-label">Slot Number <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-dark" id="s-number" placeholder="e.g. A-01"/>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label">Zone <span class="text-danger">*</span></label>
+            <select class="form-select form-select-dark" id="s-zone"></select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Floor</label>
+            <select class="form-select form-select-dark" id="s-floor">
+              <option value="G">Ground (G)</option>
+              <option value="1">Floor 1</option>
+              <option value="2">Floor 2</option>
+              <option value="3">Floor 3</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-3 mt-1">
+          <div class="col-6">
+            <label class="form-label">Status</label>
+            <select class="form-select form-select-dark" id="s-status">
+              <option value="available">Available</option>
+              <option value="reserved">Reserved</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Vehicle Type (optional)</label>
+            <select class="form-select form-select-dark" id="s-vtype">
+              <option value="">Any</option>
+              <option>Car</option><option>Motorcycle</option>
+              <option>SUV</option><option>Van</option>
+              <option>Truck</option><option>Bus</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary-custom" onclick="saveSlot()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const slotModal = new bootstrap.Modal(document.getElementById('slotModal'));
+let currentView = 'grid';
+let allSlots = [];
+
+const STATUS_COLOR = { available:'#22c55e', occupied:'#ef4444', reserved:'#f59e0b', maintenance:'#6b7280' };
+const STATUS_ICON  = { available:'bi-check-circle-fill', occupied:'bi-car-front-fill', reserved:'bi-bookmark-fill', maintenance:'bi-tools' };
+
+async function loadZoneOptions() {
+  const r = await fetch('/api/zones');
+  const zones = await r.json();
+  const sel = document.getElementById('filter-zone');
+  const modalSel = document.getElementById('s-zone');
+  zones.forEach(z => {
+    sel.innerHTML += `<option value="${z.id}">${z.zone_name}</option>`;
+    modalSel.innerHTML += `<option value="${z.id}">${z.zone_name} (Floor ${z.floor})</option>`;
+  });
+}
+
+async function loadSlots() {
+  const status = document.getElementById('filter-status').value;
+  const zoneId = document.getElementById('filter-zone').value;
+  let url = '/api/parking-slots?';
+  if (status) url += `status=${status}&`;
+  if (zoneId) url += `zone_id=${zoneId}`;
+
+  const r = await fetch(url);
+  allSlots = await r.json();
+  renderSlots();
+}
+
+function renderSlots() {
+  if (currentView === 'grid') {
+    renderGrid();
+  } else {
+    renderList();
+  }
+}
+
+function renderGrid() {
+  const grid = document.getElementById('slots-grid');
+  if (!allSlots.length) {
+    grid.innerHTML = '<div class="text-center py-5 text-muted">No slots found</div>';
+    return;
+  }
+  grid.innerHTML = `<div class="slot-grid-inner">${allSlots.map(s => {
+    const color = STATUS_COLOR[s.status] || '#6b7280';
+    const icon  = STATUS_ICON[s.status]  || 'bi-question-circle';
+    return `
+    <div class="slot-cell" style="border-color:${color}" title="${s.slot_number} - ${s.status}"
+         onclick="showSlotActions('${s.id}', '${s.slot_number}', '${s.status}', '${s.zone_name}')">
+      <i class="bi ${icon}" style="color:${color}"></i>
+      <span class="slot-num">${s.slot_number}</span>
+      <span class="slot-zone">${s.zone_name}</span>
+    </div>`;
+  }).join('')}</div>
+  <div class="slot-legend mt-3 d-flex gap-3 flex-wrap">
+    ${Object.entries(STATUS_COLOR).map(([s,c]) =>
+      `<span><span class="legend-dot" style="background:${c}"></span>${s.charAt(0).toUpperCase()+s.slice(1)}</span>`
+    ).join('')}
+  </div>`;
+}
+
+function renderList() {
+  const body = document.getElementById('slots-list-body');
+  body.innerHTML = allSlots.length
+    ? allSlots.map(s => `
+      <tr>
+        <td><strong>${s.slot_number}</strong></td>
+        <td>${s.zone_name}</td>
+        <td>Floor ${s.floor}</td>
+        <td><span class="status-badge status-${s.status}">${s.status}</span></td>
+        <td>${s.vehicle_type || 'Any'}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <button class="btn btn-xs btn-icon" onclick="editSlot('${s.id}')"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-xs btn-icon text-danger" onclick="deleteSlot('${s.id}', '${s.slot_number}')"><i class="bi bi-trash"></i></button>
+          </div>
+        </td>
+      </tr>`).join('')
+    : `<tr><td colspan="6" class="text-center py-5 text-muted">No slots found</td></tr>`;
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('slots-grid').style.display = v === 'grid' ? '' : 'none';
+  document.getElementById('slots-list').style.display = v === 'list' ? '' : 'none';
+  renderSlots();
+}
+
+function showSlotActions(id, num, status, zone) {
+  if (confirm(`Slot: ${num}\nZone: ${zone}\nStatus: ${status}\n\nClick OK to edit this slot.`)) {
+    editSlot(id);
+  }
+}
+
+function openSlotModal(slot=null) {
+  document.getElementById('slotModalTitle').textContent = slot ? 'Edit Slot' : 'Add Slot';
+  document.getElementById('slot-id').value   = slot ? slot.id : '';
+  document.getElementById('s-number').value  = slot ? slot.slot_number : '';
+  document.getElementById('s-floor').value   = slot ? slot.floor : 'G';
+  document.getElementById('s-status').value  = slot ? slot.status : 'available';
+  document.getElementById('s-vtype').value   = slot ? (slot.vehicle_type || '') : '';
+  if (slot) document.getElementById('s-number').disabled = true;
+  else      document.getElementById('s-number').disabled = false;
+  slotModal.show();
+}
+
+async function editSlot(id) {
+  const r = await fetch(`/api/parking-slots/${id}`);
+  const s = await r.json();
+  openSlotModal(s);
+  document.getElementById('s-zone').value = s.zone_id;
+}
+
+async function saveSlot() {
+  const id = document.getElementById('slot-id').value;
+  const body = {
+    slot_number:  document.getElementById('s-number').value.trim(),
+    zone_id:      document.getElementById('s-zone').value,
+    floor:        document.getElementById('s-floor').value,
+    status:       document.getElementById('s-status').value,
+    vehicle_type: document.getElementById('s-vtype').value || null
+  };
+  if (!id && !body.slot_number) return showToast('Slot number required', 'danger');
+  if (!body.zone_id) return showToast('Zone required', 'danger');
+
+  const url    = id ? `/api/parking-slots/${id}` : '/api/parking-slots';
+  const method = id ? 'PUT' : 'POST';
+  const r      = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data   = await r.json();
+  if (!r.ok) return showToast(data.error || 'Error saving slot', 'danger');
+  showToast(data.message || 'Slot saved!', 'success');
+  slotModal.hide();
+  loadSlots();
+}
+
+async function deleteSlot(id, num) {
+  if (!confirm(`Delete slot ${num}?`)) return;
+  const r    = await fetch(`/api/parking-slots/${id}`, { method:'DELETE' });
+  const data = await r.json();
+  if (!r.ok) return showToast(data.error || 'Delete failed', 'danger');
+  showToast('Slot deleted', 'success');
+  loadSlots();
+}
+
+document.getElementById('filter-status').addEventListener('change', loadSlots);
+document.getElementById('filter-zone').addEventListener('change', loadSlots);
+
+loadZoneOptions().then(loadSlots);
+</script>
+{% endblock %}

@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% block title %}ML Prediction{% endblock %}
+{% block page_title %}<i class="bi bi-cpu me-2"></i>ML Availability Prediction{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Model Panel -->
+  <div class="col-lg-4">
+    <div class="card-dark mb-4">
+      <div class="card-dark-header"><i class="bi bi-robot me-2"></i>Model Status</div>
+      <div class="card-dark-body" id="model-status-panel">
+        <div class="text-center py-3"><div class="spinner-border text-primary"></div></div>
+      </div>
+      <div class="card-dark-body border-top-0 pt-0">
+        <button class="btn btn-primary-custom w-100" id="train-btn" onclick="trainModel()">
+          <i class="bi bi-play-fill me-2"></i>Train Random Forest
+        </button>
+      </div>
+    </div>
+
+    <!-- Feature Importances -->
+    <div class="card-dark" id="importance-card" style="display:none">
+      <div class="card-dark-header"><i class="bi bi-bar-chart me-2"></i>Feature Importances</div>
+      <div class="card-dark-body">
+        <canvas id="importanceChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prediction Panel -->
+  <div class="col-lg-8">
+    <div class="card-dark mb-4">
+      <div class="card-dark-header"><i class="bi bi-lightning me-2"></i>Predict Parking Availability</div>
+      <div class="card-dark-body">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label">Hour of Day</label>
+            <div class="d-flex align-items-center gap-2">
+              <input type="range" class="form-range" id="pred-hour" min="0" max="23" value="10"
+                oninput="document.getElementById('hour-val').textContent=this.value+':00'"/>
+              <span id="hour-val" class="badge bg-primary" style="min-width:50px">10:00</span>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">Day of Week</label>
+            <select class="form-select form-select-dark" id="pred-dow">
+              <option value="0">Monday</option><option value="1">Tuesday</option>
+              <option value="2">Wednesday</option><option value="3">Thursday</option>
+              <option value="4">Friday</option><option value="5">Saturday</option>
+              <option value="6">Sunday</option>
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">Month</label>
+            <select class="form-select form-select-dark" id="pred-month">
+              <option value="1">January</option><option value="2">February</option>
+              <option value="3">March</option><option value="4">April</option>
+              <option value="5">May</option><option value="6">June</option>
+              <option value="7">July</option><option value="8">August</option>
+              <option value="9">September</option><option value="10">October</option>
+              <option value="11">November</option><option value="12">December</option>
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">Zone</label>
+            <select class="form-select form-select-dark" id="pred-zone">
+              <option value="0">Zone-A (Regular)</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary-custom w-100 mt-3" onclick="predict()">
+          <i class="bi bi-lightning-charge me-2"></i>Predict Availability
+        </button>
+      </div>
+    </div>
+
+    <!-- Prediction Result -->
+    <div id="pred-result-card" style="display:none">
+      <div class="card-dark">
+        <div class="card-dark-header"><i class="bi bi-graph-up me-2"></i>Prediction Result</div>
+        <div class="card-dark-body" id="pred-result-body"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Prediction History -->
+<div class="card-dark mt-4">
+  <div class="card-dark-header"><i class="bi bi-clock-history me-2"></i>Prediction History</div>
+  <div class="card-dark-body p-0">
+    <div class="table-responsive">
+      <table class="table-dark-custom">
+        <thead>
+          <tr><th>Time</th><th>Zone</th><th>Hour</th><th>Day</th><th>Predicted Free</th><th>Confidence</th><th>Actual</th></tr>
+        </thead>
+        <tbody id="pred-history-body">
+          <tr><td colspan="7" class="text-center py-4"><div class="spinner-border spinner-border-sm"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let importanceChart = null;
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+async function loadModelStatus() {
+  const r    = await fetch('/api/ml/model-info');
+  const data = await r.json();
+  const el   = document.getElementById('model-status-panel');
+
+  if (!data.trained) {
+    el.innerHTML = `
+      <div class="text-center py-3">
+        <i class="bi bi-exclamation-triangle-fill text-warning fs-2 d-block mb-2"></i>
+        <div class="text-muted">Model not trained yet.</div>
+        <div class="text-muted small">Click "Train Random Forest" below.</div>
+      </div>`;
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="model-stat-row"><span>Algorithm</span><strong>Random Forest</strong></div>
+    <div class="model-stat-row"><span>Accuracy</span><strong class="text-success">${data.accuracy}%</strong></div>
+    <div class="model-stat-row"><span>Estimators</span><strong>${data.n_estimators}</strong></div>
+    <div class="model-stat-row"><span>Samples</span><strong>${data.n_samples}</strong></div>
+    <div class="model-stat-row"><span>Training data</span><strong>${data.training_source}</strong></div>
+    <div class="model-stat-row"><span>Trained At</span><strong>${new Date(data.trained_at).toLocaleString()}</strong></div>`;
+
+  if (data.importances) {
+    document.getElementById('importance-card').style.display = 'block';
+    renderImportanceChart(data.importances);
+  }
+}
+
+function renderImportanceChart(imp) {
+  const labels = Object.keys(imp);
+  const values = Object.values(imp).map(v => (v*100).toFixed(1));
+  if (importanceChart) importanceChart.destroy();
+  const ctx = document.getElementById('importanceChart').getContext('2d');
+  importanceChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{ data: values, backgroundColor: '#3b82f6aa', borderColor: '#3b82f6', borderWidth: 1 }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+        y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#1e293b' } }
+      }
+    }
+  });
+}
+
+async function loadZones() {
+  const r    = await fetch('/api/zones');
+  const zones = await r.json();
+  const sel = document.getElementById('pred-zone');
+  sel.innerHTML = '';
+  zones.forEach((z, i) => sel.innerHTML += `<option value="${i}">${z.zone_name} (${z.zone_type})</option>`);
+}
+
+async function trainModel() {
+  const btn = document.getElementById('train-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Training…';
+
+  const r    = await fetch('/api/ml/train', { method: 'POST' });
+  const data = await r.json();
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-play-fill me-2"></i>Train Random Forest';
+
+  if (!r.ok) return showToast(data.error || 'Training failed', 'danger');
+  showToast(`Model trained! Accuracy: ${data.accuracy}%`, 'success');
+  loadModelStatus();
+  loadHistory();
+}
+
+async function predict() {
+  const hour  = parseInt(document.getElementById('pred-hour').value);
+  const dow   = parseInt(document.getElementById('pred-dow').value);
+  const month = parseInt(document.getElementById('pred-month').value);
+  const zone  = parseInt(document.getElementById('pred-zone').value);
+  const r    = await fetch('/api/ml/predict', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hour, day_of_week: dow, month, zone_index: zone })
+  });
+  const data = await r.json();
+
+  const el = document.getElementById('pred-result-card');
+  const body = document.getElementById('pred-result-body');
+  el.style.display = 'block';
+
+  if (!r.ok) {
+    body.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+    return;
+  }
+
+  const isHigh = data.prediction_class === 1;
+  const color  = isHigh ? '#ef4444' : '#22c55e';
+  const icon   = isHigh ? 'bi-exclamation-octagon-fill' : 'bi-check-circle-fill';
+
+  body.innerHTML = `
+    <div class="prediction-result" style="border-left:4px solid ${color}">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <i class="bi ${icon} fs-2" style="color:${color}"></i>
+        <div>
+          <div class="fs-5 fw-bold">${data.label}</div>
+          <div class="text-muted small">Zone: ${data.zone}</div>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-4">
+          <div class="result-stat">
+            <div class="result-stat-val" style="color:${color}">${data.confidence}%</div>
+            <div class="result-stat-lbl">Confidence</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="result-stat">
+            <div class="result-stat-val text-info">${data.estimated_available}</div>
+            <div class="result-stat-lbl">Est. Free Slots</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="result-stat">
+            <div class="result-stat-val text-warning">${data.model_accuracy}%</div>
+            <div class="result-stat-lbl">Model Accuracy</div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3 p-3" style="background:#1e293b;border-radius:8px">
+        <div class="text-muted small">
+          <i class="bi bi-info-circle me-1"></i>
+          Historical occupancy model forecast for <strong>${data.input.hour}:00 on ${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][data.input.day_of_week]}</strong>
+          in <strong>${data.input.zone}</strong>.
+        </div>
+      </div>
+    </div>`;
+  loadHistory();
+}
+
+async function loadHistory() {
+  const r    = await fetch('/api/ml/history');
+  const rows = await r.json();
+  const body = document.getElementById('pred-history-body');
+  body.innerHTML = rows.length
+    ? rows.map(p => `<tr>
+        <td>${p.predicted_at}</td>
+        <td>${p.zone}</td>
+        <td>${p.hour}:00</td>
+        <td>${DAYS[p.day_of_week]}</td>
+        <td><span class="badge bg-info text-dark">${p.predicted_available}</span></td>
+        <td>
+          <div class="progress progress-dark" style="height:6px;width:80px">
+            <div class="progress-bar bg-success" style="width:${p.confidence}%"></div>
+          </div>
+          <small>${p.confidence}%</small>
+        </td>
+        <td>${p.actual_available !== null ? p.actual_available : '—'}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="7" class="text-center py-4 text-muted">No predictions yet</td></tr>`;
+}
+
+// Set current time defaults
+const now = new Date();
+document.getElementById('pred-hour').value = now.getHours();
+document.getElementById('hour-val').textContent = now.getHours() + ':00';
+document.getElementById('pred-dow').value = (now.getDay() + 6) % 7;   // JS 0=Sun → 0=Mon
+document.getElementById('pred-month').value = now.getMonth() + 1;
+
+loadZones();
+loadModelStatus();
+loadHistory();
+</script>
+{% endblock %}

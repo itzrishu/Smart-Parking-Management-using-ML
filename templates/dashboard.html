@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}<i class="bi bi-speedometer2 me-2"></i>Admin Dashboard{% endblock %}
+
+{% block content %}
+<!-- ── Stat Cards ───────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-blue" id="card-total">
+      <div class="stat-icon"><i class="bi bi-grid-3x3-gap"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-total">—</div>
+        <div class="stat-label">Total Slots</div>
+      </div>
+      <div class="stat-trend"><i class="bi bi-layers"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-green" id="card-available">
+      <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-available">—</div>
+        <div class="stat-label">Available</div>
+      </div>
+      <div class="stat-trend"><i class="bi bi-arrow-up-right"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-red" id="card-occupied">
+      <div class="stat-icon"><i class="bi bi-car-front"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-occupied">—</div>
+        <div class="stat-label">Occupied</div>
+      </div>
+      <div class="stat-trend"><i class="bi bi-arrow-down-right"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-yellow" id="card-reserved">
+      <div class="stat-icon"><i class="bi bi-bookmark-check"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-reserved">—</div>
+        <div class="stat-label">Reserved</div>
+      </div>
+      <div class="stat-trend"><i class="bi bi-bookmark"></i></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Revenue + Session Row ────────────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-purple">
+      <div class="stat-icon"><i class="bi bi-currency-rupee"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-today-rev">—</div>
+        <div class="stat-label">Today's Revenue</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-teal">
+      <div class="stat-icon"><i class="bi bi-graph-up"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-total-rev">—</div>
+        <div class="stat-label">Total Revenue</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-orange">
+      <div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-active-sessions">—</div>
+        <div class="stat-label">Active Sessions</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card-indigo">
+      <div class="stat-icon"><i class="bi bi-percent"></i></div>
+      <div class="stat-body">
+        <div class="stat-value" id="stat-occupancy-pct">—</div>
+        <div class="stat-label">Occupancy Rate</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Occupancy Ring + Mini Stats ──────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="card-dark h-100">
+      <div class="card-dark-header">
+        <i class="bi bi-pie-chart me-2"></i>Slot Status Overview
+      </div>
+      <div class="card-dark-body d-flex flex-column align-items-center justify-content-center">
+        <div style="max-width:220px;width:100%">
+          <canvas id="slotDonutChart"></canvas>
+        </div>
+        <div class="chart-legend mt-3 w-100" id="donut-legend"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card-dark h-100">
+      <div class="card-dark-header">
+        <i class="bi bi-activity me-2"></i>Quick Actions
+      </div>
+      <div class="card-dark-body">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="quick-action-card" onclick="window.location='/sessions'">
+              <i class="bi bi-box-arrow-in-right"></i>
+              <span>Vehicle Entry/Exit</span>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="quick-action-card" onclick="window.location='/vehicles'">
+              <i class="bi bi-person-plus"></i>
+              <span>Register Vehicle</span>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="quick-action-card" onclick="window.location='/vision'">
+              <i class="bi bi-camera-video"></i>
+              <span>Detect Vehicles (CV)</span>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="quick-action-card" onclick="window.location='/ml-predict'">
+              <i class="bi bi-cpu"></i>
+              <span>Predict Availability</span>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="quick-action-card" onclick="window.location='/analytics'">
+              <i class="bi bi-graph-up-arrow"></i>
+              <span>View Analytics</span>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="quick-action-card" onclick="window.location='/explorer'">
+              <i class="bi bi-database"></i>
+              <span>DB Explorer</span>
+            </div>
+          </div>
+        </div>
+        <!-- DB counts -->
+        <div class="row g-2 mt-2" id="db-counts-row">
+          <div class="col-4 text-center">
+            <div class="mini-count" id="cnt-vehicles">—</div>
+            <div class="mini-label">Vehicles</div>
+          </div>
+          <div class="col-4 text-center">
+            <div class="mini-count" id="cnt-zones">—</div>
+            <div class="mini-label">Zones</div>
+          </div>
+          <div class="col-4 text-center">
+            <div class="mini-count" id="cnt-sessions">—</div>
+            <div class="mini-label">Sessions</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Recent Sessions Table ────────────────────────────── -->
+<div class="card-dark">
+  <div class="card-dark-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-table me-2"></i>Recent Parking Sessions</span>
+    <a href="/sessions" class="btn btn-sm btn-outline-primary-custom">View All</a>
+  </div>
+  <div class="card-dark-body p-0">
+    <div class="table-responsive">
+      <table class="table-dark-custom" id="recent-sessions-table">
+        <thead>
+          <tr>
+            <th>Vehicle</th>
+            <th>Owner</th>
+            <th>Zone</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>Fee</th>
+            <th>Status</th>
+            <th>Payment</th>
+          </tr>
+        </thead>
+        <tbody id="recent-sessions-body">
+          <tr><td colspan="8" class="text-center py-4">
+            <div class="spinner-border spinner-border-sm me-2"></div>Loading...
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let slotDonut = null;
+
+async function loadDashboard() {
+  try {
+    const r    = await fetch('/api/dashboard/stats');
+    const data = await r.json();
+
+    // Stat cards
+    document.getElementById('stat-total').textContent         = data.slots.total;
+    document.getElementById('stat-available').textContent     = data.slots.available;
+    document.getElementById('stat-occupied').textContent      = data.slots.occupied;
+    document.getElementById('stat-reserved').textContent      = data.slots.reserved;
+    document.getElementById('stat-today-rev').textContent     = '₹' + data.revenue.today.toLocaleString('en-IN');
+    document.getElementById('stat-total-rev').textContent     = '₹' + data.revenue.total.toLocaleString('en-IN');
+    document.getElementById('stat-active-sessions').textContent = data.sessions.active;
+    document.getElementById('stat-occupancy-pct').textContent = data.slots.occupancy_pct + '%';
+    document.getElementById('cnt-vehicles').textContent       = data.counts.vehicles;
+    document.getElementById('cnt-zones').textContent          = data.counts.zones;
+    document.getElementById('cnt-sessions').textContent       = data.sessions.total;
+
+    // Donut chart
+    const slotData = [
+      data.slots.available,
+      data.slots.occupied,
+      data.slots.reserved,
+      data.slots.maintenance ?? 0
+    ];
+    const slotLabels = ['Available', 'Occupied', 'Reserved', 'Maintenance'];
+    const slotColors = ['#22c55e', '#ef4444', '#f59e0b', '#6b7280'];
+
+    if (slotDonut) slotDonut.destroy();
+    const ctx = document.getElementById('slotDonutChart').getContext('2d');
+    slotDonut = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: slotLabels,
+        datasets: [{
+          data: slotData,
+          backgroundColor: slotColors,
+          borderWidth: 2,
+          borderColor: '#1a1f2e'
+        }]
+      },
+      options: {
+        cutout: '72%',
+        plugins: { legend: { display: false } },
+        animation: { animateRotate: true, duration: 800 }
+      }
+    });
+
+    // Legend
+    const legendEl = document.getElementById('donut-legend');
+    legendEl.innerHTML = slotLabels.map((l, i) =>
+      `<div class="legend-item">
+        <span class="legend-dot" style="background:${slotColors[i]}"></span>
+        <span>${l}: <strong>${slotData[i]}</strong></span>
+      </div>`
+    ).join('');
+
+  } catch(e) {
+    console.error('Dashboard stats error:', e);
+    showToast('Error loading dashboard stats', 'danger');
+  }
+}
+
+async function loadRecentSessions() {
+  try {
+    const r    = await fetch('/api/dashboard/recent_sessions');
+    const rows = await r.json();
+    const body = document.getElementById('recent-sessions-body');
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">No sessions yet</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(s => `
+      <tr>
+        <td><span class="badge-plate">${s.vehicle}</span></td>
+        <td>${s.owner}</td>
+        <td>${s.zone}</td>
+        <td>${s.entry_time}</td>
+        <td>${s.exit_time}</td>
+        <td class="fw-semibold">${s.fee}</td>
+        <td><span class="status-badge status-${s.status}">${s.status}</span></td>
+        <td><span class="status-badge status-${s.payment}">${s.payment}</span></td>
+      </tr>
+    `).join('');
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+loadDashboard();
+loadRecentSessions();
+// Auto-refresh every 30s
+setInterval(() => { loadDashboard(); loadRecentSessions(); }, 30000);
+</script>
+{% endblock %}

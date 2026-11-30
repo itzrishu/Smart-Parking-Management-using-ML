@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}<i class="bi bi-graph-up-arrow me-2"></i>Analytics & Insights{% endblock %}
+
+{% block content %}
+<!-- KPI Summary Row -->
+<div class="row g-3 mb-4" id="analytics-kpis"></div>
+
+<!-- Charts Row 1 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="card-dark h-100">
+      <div class="card-dark-header"><i class="bi bi-bar-chart-line me-2"></i>Daily Revenue (Last 30 Days)</div>
+      <div class="card-dark-body"><canvas id="dailyRevenueChart" height="100"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-dark h-100">
+      <div class="card-dark-header"><i class="bi bi-pie-chart me-2"></i>Vehicle Type Distribution</div>
+      <div class="card-dark-body d-flex flex-column align-items-center justify-content-center">
+        <canvas id="vehicleTypeChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-dark-header"><i class="bi bi-clock me-2"></i>Peak Hours Analysis</div>
+      <div class="card-dark-body"><canvas id="peakHoursChart" height="140"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-dark-header"><i class="bi bi-map me-2"></i>Occupancy Rate Per Zone</div>
+      <div class="card-dark-body"><canvas id="occupancyZoneChart" height="140"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 3 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-dark-header"><i class="bi bi-calendar3 me-2"></i>Monthly Revenue Comparison</div>
+      <div class="card-dark-body"><canvas id="monthlyRevChart" height="140"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-dark-header"><i class="bi bi-stopwatch me-2"></i>Avg. Session Duration Per Zone</div>
+      <div class="card-dark-body"><canvas id="zoneDurationChart" height="140"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Top Vehicles + Zone Efficiency -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card-dark">
+      <div class="card-dark-header"><i class="bi bi-trophy me-2"></i>Top 5 Frequent Vehicles</div>
+      <div class="card-dark-body p-0">
+        <table class="table-dark-custom">
+          <thead><tr><th>#</th><th>Plate</th><th>Owner</th><th>Visits</th><th>Total Spent</th></tr></thead>
+          <tbody id="top-vehicles-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-dark">
+      <div class="card-dark-header"><i class="bi bi-star me-2"></i>Zone Efficiency Scores</div>
+      <div class="card-dark-body p-0">
+        <table class="table-dark-custom">
+          <thead><tr><th>Zone</th><th>Score</th><th>Occupancy</th><th>Revenue</th></tr></thead>
+          <tbody id="zone-eff-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const CHART_COLORS = ['#3b82f6','#22c55e','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#14b8a6'];
+const gridColor = '#1e293b';
+const textColor = '#94a3b8';
+
+const defaultOpts = (title='') => ({
+  responsive: true,
+  plugins: {
+    legend: { labels: { color: textColor, font: { size: 11 } } },
+    title: title ? { display: false } : undefined
+  },
+  scales: {
+    x: { ticks: { color: textColor }, grid: { color: gridColor } },
+    y: { ticks: { color: textColor }, grid: { color: gridColor } }
+  }
+});
+
+async function loadAllCharts() {
+  await Promise.all([
+    loadDailyRevenue(), loadVehicleTypes(), loadPeakHours(),
+    loadOccupancyZone(), loadMonthlyRev(), loadZoneDuration(), loadSummary()
+  ]);
+}
+
+async function loadDailyRevenue() {
+  const r = await fetch('/api/analytics/daily-revenue');
+  const d = await r.json();
+  new Chart(document.getElementById('dailyRevenueChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [
+        { label: 'Revenue (₹)', data: d.revenue, backgroundColor: '#3b82f688', borderColor: '#3b82f6', borderWidth: 1, yAxisID: 'y' },
+        { label: 'Sessions', data: d.sessions, type: 'line', borderColor: '#22c55e', backgroundColor: '#22c55e22', pointRadius: 3, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      ...defaultOpts(),
+      scales: {
+        x: { ticks: { color: textColor, maxTicksLimit: 10 }, grid: { color: gridColor } },
+        y:  { ticks: { color: textColor, callback: v => '₹'+v }, grid: { color: gridColor }, position:'left' },
+        y1: { ticks: { color: '#22c55e' }, grid: { drawOnChartArea: false }, position:'right' }
+      }
+    }
+  });
+}
+
+async function loadVehicleTypes() {
+  const r = await fetch('/api/analytics/vehicle-types');
+  const d = await r.json();
+  new Chart(document.getElementById('vehicleTypeChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: d.labels,
+      datasets: [{ data: d.counts, backgroundColor: CHART_COLORS, borderWidth: 2, borderColor: '#1a1f2e' }]
+    },
+    options: {
+      cutout: '65%',
+      plugins: { legend: { position: 'bottom', labels: { color: textColor, padding: 10, font: { size: 11 } } } }
+    }
+  });
+}
+
+async function loadPeakHours() {
+  const r = await fetch('/api/analytics/peak-hours');
+  const d = await r.json();
+  new Chart(document.getElementById('peakHoursChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: 'Sessions',
+        data: d.sessions,
+        borderColor: '#f59e0b',
+        backgroundColor: 'rgba(245,158,11,0.15)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 3
+      }]
+    },
+    options: defaultOpts()
+  });
+}
+
+async function loadOccupancyZone() {
+  const r = await fetch('/api/analytics/occupancy-per-zone');
+  const d = await r.json();
+  new Chart(document.getElementById('occupancyZoneChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [
+        { label: 'Occupied', data: d.occupied, backgroundColor: '#ef444488', borderColor: '#ef4444', borderWidth: 1 },
+        { label: 'Available', data: d.available, backgroundColor: '#22c55e88', borderColor: '#22c55e', borderWidth: 1 },
+        { label: 'Reserved', data: d.reserved, backgroundColor: '#f59e0b88', borderColor: '#f59e0b', borderWidth: 1 }
+      ]
+    },
+    options: { ...defaultOpts(), scales: {
+      x: { stacked: true, ticks: { color: textColor }, grid: { color: gridColor } },
+      y: { stacked: true, ticks: { color: textColor }, grid: { color: gridColor } }
+    }}
+  });
+}
+
+async function loadMonthlyRev() {
+  const r = await fetch('/api/analytics/monthly-revenue');
+  const d = await r.json();
+  new Chart(document.getElementById('monthlyRevChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [
+        { label: 'Revenue (₹)', data: d.revenue, backgroundColor: '#8b5cf688', borderColor: '#8b5cf6', borderWidth: 1 },
+        { label: 'Unique Vehicles', data: d.unique_vehicles, type: 'line', borderColor: '#06b6d4', pointRadius: 4, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      ...defaultOpts(),
+      scales: {
+        x:  { ticks: { color: textColor }, grid: { color: gridColor } },
+        y:  { ticks: { color: textColor, callback: v => '₹'+v }, grid: { color: gridColor }, position:'left' },
+        y1: { ticks: { color: '#06b6d4' }, grid: { drawOnChartArea: false }, position:'right' }
+      }
+    }
+  });
+}
+
+async function loadZoneDuration() {
+  const r = await fetch('/api/analytics/zone-duration');
+  const d = await r.json();
+  new Chart(document.getElementById('zoneDurationChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: 'Avg Duration (hrs)',
+        data: d.duration,
+        backgroundColor: '#14b8a688',
+        borderColor: '#14b8a6',
+        borderWidth: 1
+      }]
+    },
+    options: { ...defaultOpts(), scales: {
+      x: { ticks: { color: textColor }, grid: { color: gridColor } },
+      y: { ticks: { color: textColor, callback: v => v+'h' }, grid: { color: gridColor } }
+    }}
+  });
+}
+
+async function loadSummary() {
+  const r    = await fetch('/api/analytics/summary');
+  const data = await r.json();
+
+  // Top vehicles
+  const tvBody = document.getElementById('top-vehicles-body');
+  tvBody.innerHTML = data.top_vehicles.length
+    ? data.top_vehicles.map((v, i) => `<tr>
+        <td>${i+1}</td>
+        <td><span class="badge-plate">${v.license_plate}</span></td>
+        <td>${v.owner_name}</td>
+        <td><span class="badge bg-primary">${v.visit_count}</span></td>
+        <td class="text-warning fw-semibold">₹${v.total_spent}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="5" class="text-center py-3 text-muted">No data</td></tr>';
+
+  // Zone efficiency
+  const zeBody = document.getElementById('zone-eff-body');
+  zeBody.innerHTML = data.zone_efficiency.length
+    ? data.zone_efficiency.map(z => {
+        const pct = z.efficiency_score || 0;
+        const color = pct > 60 ? '#22c55e' : pct > 30 ? '#f59e0b' : '#ef4444';
+        return `<tr>
+          <td>${z.zone_name}</td>
+          <td>
+            <div class="progress progress-dark" style="height:8px;width:80px;display:inline-block">
+              <div class="progress-bar" style="width:${pct}%;background:${color}"></div>
+            </div>
+            <small class="ms-1">${pct}</small>
+          </td>
+          <td>${z.occupancy_rate}%</td>
+          <td class="text-warning">₹${z.total_revenue || 0}</td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="4" class="text-center py-3 text-muted">No data</td></tr>';
+}
+
+loadAllCharts();
+</script>
+{% endblock %}

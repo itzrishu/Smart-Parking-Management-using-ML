@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Documentation{% endblock %}
+{% block page_title %}<i class="bi bi-book me-2"></i>Documentation & Viva Questions{% endblock %}
+
+{% block content %}
+<!-- Nav tabs -->
+<ul class="nav nav-tabs nav-tabs-dark mb-4" id="docsTabs">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-overview">Overview</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-setup">Setup</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-crud">CRUD Examples</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-agg">Aggregations</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-viva">Viva Q&A (40+)</a></li>
+</ul>
+
+<div class="tab-content">
+
+<!-- ── Overview Tab ──────────────────────────────────── -->
+<div class="tab-pane fade show active" id="tab-overview">
+  <div class="card-dark mb-4">
+    <div class="card-dark-header"><i class="bi bi-info-circle me-2"></i>Project Overview</div>
+    <div class="card-dark-body">
+      <h5>Intelligent Smart Parking Management and Availability Prediction System</h5>
+      <p class="text-muted">LPU CSE494 – Intelligent NoSQL Databases – CA2 Assignment</p>
+      <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3"><div class="tech-badge"><i class="bi bi-flask me-2 text-warning"></i>Python Flask</div></div>
+        <div class="col-sm-6 col-lg-3"><div class="tech-badge"><i class="bi bi-database me-2 text-success"></i>MongoDB + PyMongo</div></div>
+        <div class="col-sm-6 col-lg-3"><div class="tech-badge"><i class="bi bi-camera me-2 text-info"></i>OpenCV + YOLOv8</div></div>
+        <div class="col-sm-6 col-lg-3"><div class="tech-badge"><i class="bi bi-cpu me-2 text-purple"></i>Random Forest ML</div></div>
+      </div>
+      <table class="table-dark-custom">
+        <thead><tr><th>Module</th><th>Description</th><th>Technology</th></tr></thead>
+        <tbody>
+          <tr><td>Admin Dashboard</td><td>Real-time stats, charts, quick actions</td><td>Flask, Chart.js</td></tr>
+          <tr><td>Parking Management</td><td>Full CRUD: Zones, Slots, Vehicles, Sessions</td><td>Flask, MongoDB</td></tr>
+          <tr><td>Entry/Exit System</td><td>Auto slot assignment, fee calculation</td><td>PyMongo</td></tr>
+          <tr><td>Computer Vision</td><td>Vehicle detection from images/video</td><td>OpenCV, YOLOv8</td></tr>
+          <tr><td>ML Prediction</td><td>Availability forecasting</td><td>Random Forest, scikit-learn</td></tr>
+          <tr><td>Analytics</td><td>Revenue, peak hours, occupancy charts</td><td>Chart.js, PyMongo</td></tr>
+          <tr><td>DB Explorer</td><td>Collections, schemas, indexes, pipelines</td><td>PyMongo</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card-dark">
+    <div class="card-dark-header"><i class="bi bi-layers me-2"></i>Database Collections</div>
+    <div class="card-dark-body">
+      <div class="row g-3">
+        {% set collections = [
+          ('vehicles', 'Vehicle registry with owner details', 'license_plate (unique), owner_name (text index)'),
+          ('parking_zones', 'Zone definitions with rates', 'zone_name (unique), floor'),
+          ('parking_slots', 'Individual slot records', 'slot_number (unique), zone_id+status (compound)'),
+          ('parking_sessions', 'Entry/exit sessions', 'vehicle_id+status, entry_time (descending), TTL'),
+          ('detection_logs', 'YOLO detection results', 'timestamp (TTL 30 days)'),
+          ('prediction_history', 'ML prediction records', 'zone_id+predicted_at')
+        ] %}
+        {% for name, desc, indexes in collections %}
+        <div class="col-lg-6">
+          <div class="doc-collection-card">
+            <div class="fw-semibold text-info mb-1">{{ name }}</div>
+            <div class="text-muted small mb-1">{{ desc }}</div>
+            <div class="text-muted" style="font-size:11px"><i class="bi bi-lightning me-1"></i>Indexes: {{ indexes }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Setup Tab ──────────────────────────────────────── -->
+<div class="tab-pane fade" id="tab-setup">
+  <div class="card-dark mb-4">
+    <div class="card-dark-header"><i class="bi bi-terminal me-2"></i>Windows Setup Instructions</div>
+    <div class="card-dark-body">
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div>
+          <div class="fw-semibold mb-1">Prerequisites</div>
+          <ul class="text-muted small">
+            <li>Python 3.10+ installed and in PATH</li>
+            <li>MongoDB Community Server 7.0+ running on localhost:27017</li>
+            <li>pip package manager</li>
+          </ul>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div>
+          <div class="fw-semibold mb-2">Install Dependencies</div>
+          <div class="code-block"><pre>cd /d path\to\nosql2
+python -m venv .venv
+.venv\Scripts\activate
+copy .env.example .env
+pip install -r requirements.txt</pre></div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div>
+          <div class="fw-semibold mb-2">Start MongoDB (if not already running)</div>
+          <div class="code-block"><pre>net start MongoDB
+# OR manually:
+mongod --dbpath C:\data\db</pre></div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">4</div>
+        <div>
+          <div class="fw-semibold mb-2">Seed Sample Data + Start App</div>
+          <div class="code-block"><pre>python database/seed_data.py   # seed sample data
+python app.py                  # start Flask server</pre></div>
+          <div class="text-muted small mt-1">OR simply double-click <strong>run.bat</strong></div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">5</div>
+        <div>
+          <div class="fw-semibold mb-2">Open in Browser</div>
+          <div class="code-block"><pre>http://localhost:5000</pre></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── CRUD Examples Tab ──────────────────────────────── -->
+<div class="tab-pane fade" id="tab-crud">
+  <div class="row g-4">
+    {% set crud_examples = [
+      ('Create Vehicle', 'INSERT',
+       'db.vehicles.insert_one({\n  "license_plate": "DL05AB1234",\n  "vehicle_type": "Car",\n  "owner_name": "Rahul Sharma",\n  "contact": "9876543210",\n  "created_at": datetime.now()\n})'),
+      ('Read Vehicles', 'SELECT',
+       'db.vehicles.find(\n  {"vehicle_type": "Car"},\n  {"license_plate": 1, "owner_name": 1}\n).sort("created_at", -1).limit(10)'),
+      ('Update Slot Status', 'UPDATE',
+       'db.parking_slots.update_one(\n  {"slot_number": "A-01"},\n  {"$set": {"status": "occupied"}}\n)'),
+      ('Delete Session', 'DELETE',
+       'db.parking_sessions.delete_one(\n  {"_id": ObjectId("...")}\n)'),
+      ('Find Available Slots', 'FILTER',
+       'db.parking_slots.find(\n  {"status": "available", "zone_id": ObjectId("...")}\n).limit(5)'),
+      ('Text Search Owner', 'TEXT',
+       'db.vehicles.find(\n  {"$text": {"$search": "Rahul"}}\n)')
+    ] %}
+    {% for title, badge, code in crud_examples %}
+    <div class="col-lg-6">
+      <div class="card-dark">
+        <div class="card-dark-header">
+          <span class="badge bg-primary me-2">{{ badge }}</span>{{ title }}
+        </div>
+        <div class="card-dark-body">
+          <div class="code-block"><pre class="mb-0">{{ code }}</pre></div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── Aggregations Tab ───────────────────────────────── -->
+<div class="tab-pane fade" id="tab-agg">
+  <div class="alert alert-info d-flex align-items-center gap-2 mb-4">
+    <i class="bi bi-info-circle-fill"></i>
+    Click any pipeline in the <a href="/explorer" class="alert-link">Database Explorer</a> to run it and see real output from MongoDB.
+  </div>
+  <div class="row g-4">
+    {% set pipelines = [
+      ('1. Occupancy Rate Per Zone', '$group + $lookup + $project',
+       '{"$group":{"_id":"$zone_id","occupied":{"$sum":{"$cond":[{"$eq":["$status","occupied"]},1,0]}}}}\n{"$lookup":{"from":"parking_zones",...}}'),
+      ('2. Daily Revenue (Last 30 Days)', '$match + $group + $dateToString',
+       '{"$match":{"status":"completed","exit_time":{"$gte":cutoff}}}\n{"$group":{"_id":{"$dateToString":{"format":"%Y-%m-%d","date":"$exit_time"}},"total":{"$sum":"$fee"}}}'),
+      ('3. Peak Hours Analysis', '$group + $hour operator',
+       '{"$group":{"_id":{"$hour":"$entry_time"},"count":{"$sum":1},"revenue":{"$sum":"$fee"}}}'),
+      ('4. Vehicle Type Distribution', '$group + percentage calculation',
+       '{"$group":{"_id":"$vehicle_type","count":{"$sum":1}}}\n{"$project":{"percentage":{"$multiply":[{"$divide":["$count",total]},100]}}}'),
+      ('5. Avg Session Duration Per Zone', '$match + $group + $avg + $lookup',
+       '{"$match":{"status":"completed"}}\n{"$group":{"_id":"$zone_id","avg_duration":{"$avg":"$duration_hours"}}}'),
+      ('6. Top 10 Frequent Vehicles', '$group + $sort + $limit + $lookup',
+       '{"$group":{"_id":"$vehicle_id","visit_count":{"$sum":1}}}\n{"$sort":{"visit_count":-1}},{"$limit":10}'),
+      ('7. Idle Slots (Never Used)', '$lookup pipeline + empty array match',
+       '{"$lookup":{"from":"parking_sessions","pipeline":[...],"as":"sessions"}}\n{"$match":{"sessions":[]}}'),
+      ('8. Monthly Revenue Comparison', '$dateToString %Y-%m + $addToSet',
+       '{"$group":{"_id":{"$dateToString":{"format":"%Y-%m","date":"$exit_time"}},"unique_vehicles":{"$addToSet":"$vehicle_id"}}}'),
+      ('9. Zone Efficiency Score', '$lookup + $addFields + composite formula',
+       '{"$addFields":{"efficiency_score":{"$add":[{"$multiply":[occupancy_rate,50]},{"$multiply":[revenue_norm,50]}]}}}')
+    ] %}
+    {% for title, ops, code in pipelines %}
+    <div class="col-lg-6">
+      <div class="card-dark">
+        <div class="card-dark-header">{{ title }}</div>
+        <div class="card-dark-body">
+          <div class="text-info small mb-2"><i class="bi bi-funnel me-1"></i>{{ ops }}</div>
+          <div class="code-block" style="font-size:11px"><pre class="mb-0">{{ code }}</pre></div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── Viva Questions Tab ─────────────────────────────── -->
+<div class="tab-pane fade" id="tab-viva">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="mb-0">40+ Beginner-Friendly Viva Questions</h5>
+    <input type="text" class="form-control form-control-dark" id="viva-search"
+      placeholder="Search questions…" style="max-width:280px"
+      oninput="filterViva(this.value)"/>
+  </div>
+  <div id="viva-container" class="row g-3"></div>
+</div>
+
+</div><!-- tab-content -->
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const VIVA_QA = [
+  // MongoDB Basics
+  {cat:"MongoDB", q:"What is MongoDB?", a:"MongoDB is an open-source, document-oriented NoSQL database that stores data in BSON (Binary JSON) format. It provides high performance, high availability, and easy scalability."},
+  {cat:"MongoDB", q:"What is BSON?", a:"BSON (Binary JSON) is a binary-encoded serialization of JSON-like documents. It extends JSON to include additional types like Date, ObjectId, and Binary, making it more efficient for storage and querying."},
+  {cat:"MongoDB", q:"What is a Collection in MongoDB?", a:"A collection is a group of MongoDB documents, analogous to a table in relational databases. Collections do not enforce a schema by default, but JSON Schema validators can be added."},
+  {cat:"MongoDB", q:"What is a Document in MongoDB?", a:"A document is a record in MongoDB stored as a BSON object (key-value pairs). Each document has a unique `_id` field that acts as a primary key."},
+  {cat:"MongoDB", q:"What is an ObjectId?", a:"ObjectId is a 12-byte unique identifier assigned to each document as its `_id`. It encodes a timestamp, machine ID, process ID, and a random counter."},
+  {cat:"MongoDB", q:"What is the difference between SQL and NoSQL?", a:"SQL databases are relational, use structured tables, and have a fixed schema. NoSQL databases like MongoDB are non-relational, use flexible documents/collections, and are horizontally scalable. NoSQL is better for unstructured, hierarchical data."},
+  {cat:"MongoDB", q:"What are the advantages of MongoDB?", a:"Flexible schema, horizontal scalability (sharding), high performance, rich query language, support for aggregation framework, geospatial queries, and full-text search."},
+  {cat:"MongoDB", q:"What is JSON Schema Validation in MongoDB?", a:"MongoDB supports document validation using JSON Schema ($jsonSchema). It enforces data types, required fields, enums, min/max values, and string patterns, ensuring data integrity without a rigid relational schema."},
+  {cat:"MongoDB", q:"What is PyMongo?", a:"PyMongo is the official MongoDB driver for Python. It provides a client library to connect to MongoDB, perform CRUD operations, and run aggregation pipelines from Python code."},
+  {cat:"MongoDB", q:"How do you connect to MongoDB using PyMongo?", a:'from pymongo import MongoClient\nclient = MongoClient("mongodb://localhost:27017/")\ndb = client["smart_parking_db"]'},
+
+  // Indexing
+  {cat:"Indexing", q:"What is an index in MongoDB?", a:"An index is a special data structure that stores a small portion of the collection's data in an easy-to-traverse form, speeding up query execution significantly."},
+  {cat:"Indexing", q:"What is a Unique Index?", a:"A unique index ensures no two documents have the same value for the indexed field. Example: `db.vehicles.create_index('license_plate', unique=True)`"},
+  {cat:"Indexing", q:"What is a Compound Index?", a:"A compound index covers multiple fields. Example: `db.parking_slots.create_index([('zone_id', 1), ('status', 1)])` — useful for queries filtering by both zone and status."},
+  {cat:"Indexing", q:"What is a TTL Index?", a:"A TTL (Time-To-Live) index automatically deletes documents after a specified number of seconds. Used in this project on `detection_logs` to auto-delete logs older than 30 days."},
+  {cat:"Indexing", q:"What is a Text Index?", a:"A text index enables full-text search on string fields. Example: `db.vehicles.create_index([('owner_name', TEXT)])` allows searching owners by name using `$text: {$search: 'Rahul'}`."},
+
+  // Aggregation
+  {cat:"Aggregation", q:"What is the Aggregation Framework?", a:"MongoDB's aggregation framework processes data through a pipeline of stages (like $match, $group, $sort, $lookup). Each stage transforms documents and passes results to the next stage."},
+  {cat:"Aggregation", q:"What is the $group stage?", a:"$group groups documents by a specified key and applies accumulator operators like $sum, $avg, $max, $min, $count. Example: Group sessions by hour to find peak usage."},
+  {cat:"Aggregation", q:"What is $lookup?", a:"$lookup performs a left outer join with another collection. Example: joining `parking_sessions` with `parking_zones` to include zone names in session results."},
+  {cat:"Aggregation", q:"What is $match in aggregation?", a:"$match filters documents at the beginning of a pipeline (like WHERE in SQL). It should be placed early to reduce the number of documents processed downstream."},
+  {cat:"Aggregation", q:"What is $project in aggregation?", a:"$project reshapes documents: it includes/excludes fields, renames them, and computes new fields using expressions. Similar to SELECT in SQL."},
+  {cat:"Aggregation", q:"What is $dateToString?", a:"$dateToString formats a date as a string. Example: `{$dateToString: {format: '%Y-%m-%d', date: '$exit_time'}}` extracts the date portion for daily revenue grouping."},
+  {cat:"Aggregation", q:"What is $addFields?", a:"$addFields adds new computed fields to documents without removing existing ones. Used to compute occupancy_rate and efficiency_score in the Zone Efficiency pipeline."},
+  {cat:"Aggregation", q:"What is $unwind?", a:"$unwind deconstructs an array field, creating one output document per array element. Used after $lookup to flatten the joined array."},
+
+  // Flask & Backend
+  {cat:"Flask", q:"What is Flask?", a:"Flask is a lightweight Python web framework. It provides routing, request handling, Jinja2 templating, and Blueprint support for modular applications."},
+  {cat:"Flask", q:"What is a Blueprint in Flask?", a:"A Blueprint groups related routes into modules. In this project, each feature (vehicles, sessions, analytics) is a separate Blueprint registered on the main Flask app."},
+  {cat:"Flask", q:"How does Flask serve JSON responses?", a:"Flask's `jsonify()` function serializes Python dicts/lists to JSON and sets the Content-Type header to `application/json`."},
+  {cat:"Flask", q:"What is AJAX and why is it used here?", a:"AJAX (Asynchronous JavaScript and XML) allows fetching data from Flask APIs without full page reloads. The dashboard uses `fetch()` API to load stats and update charts dynamically."},
+
+  // Computer Vision
+  {cat:"Vision", q:"What is YOLO?", a:"YOLO (You Only Look Once) is a real-time object detection algorithm. YOLOv8-nano is used in this project to detect vehicles (cars, motorcycles, trucks, buses) from parking lot images."},
+  {cat:"Vision", q:"What is OpenCV?", a:"OpenCV (Open Source Computer Vision Library) is a Python library for image processing. Used here to read images, draw bounding boxes, add labels, and save annotated results."},
+  {cat:"Vision", q:"What are COCO class IDs for vehicles?", a:"In the COCO dataset: 2=car, 3=motorcycle, 5=bus, 7=truck, 1=bicycle. YOLO trained on COCO returns these class IDs for detections."},
+  {cat:"Vision", q:"What is a bounding box?", a:"A bounding box is a rectangle [x, y, width, height] that encloses a detected object in an image. YOLO returns bounding boxes for each detected vehicle."},
+  {cat:"Vision", q:"What is confidence score in YOLO?", a:"Confidence score (0–1) indicates how certain the model is about a detection. We use 0.40 as the threshold — detections below 40% confidence are ignored."},
+
+  // Machine Learning
+  {cat:"ML", q:"What is a Random Forest Classifier?", a:"Random Forest is an ensemble learning method that builds multiple decision trees during training and outputs the class that is the mode of predictions from all trees. It reduces overfitting and handles noisy data well."},
+  {cat:"ML", q:"What features are used for prediction?", a:"Hour, day of week, weekend indicator, month, and zone index. The model learns from occupancy observations calculated from completed MongoDB session entry and exit times."},
+  {cat:"ML", q:"What is train-test split?", a:"The dataset is split 75% for training and 25% for testing. The model trains on training data and evaluates accuracy on unseen test data."},
+  {cat:"ML", q:"What is feature importance?", a:"Feature importance measures how much each feature contributes to predictions. Random Forest provides `.feature_importances_` — hour_of_day and day_of_week are typically the most important for parking prediction."},
+  {cat:"ML", q:"What is joblib used for?", a:"joblib serializes (saves) the trained model to disk as a `.pkl` file. The model is loaded from disk for each prediction, avoiding re-training on every request."},
+  {cat:"ML", q:"What does the model predict in this system?", a:"A Random Forest Classifier predicts whether a zone is likely to have free or occupied parking at a selected time. The estimated free-slot count is calculated from historical observations for that zone and prediction class."},
+  {cat:"ML", q:"What is model accuracy?", a:"Model accuracy = (correct predictions / total predictions) × 100. Computed using sklearn's accuracy_score after testing on the held-out 25% test set."},
+
+  // System Design
+  {cat:"System", q:"How does the Vehicle Entry/Exit system work?", a:"Entry: Select vehicle → System finds an available slot → Creates a session document → Marks slot as 'occupied'. Exit: Look up active session by plate → Calculate fee (duration × rate) → Mark slot 'available' → Update session as 'completed'."},
+  {cat:"System", q:"How is parking fee calculated?", a:"Fee = duration_hours × zone.rate_per_hour. Minimum duration is 15 minutes (0.25 hours). Different zones have different rates (₹20 to ₹100/hr)."},
+  {cat:"System", q:"What are the 6 MongoDB collections and their purpose?", a:"1. vehicles – registered vehicles. 2. parking_zones – zone config & rates. 3. parking_slots – individual slot status. 4. parking_sessions – entry/exit records. 5. detection_logs – YOLO results. 6. prediction_history – ML outputs."}
+];
+
+function renderViva(items) {
+  const el = document.getElementById('viva-container');
+  el.innerHTML = items.map((qa, i) => `
+    <div class="col-lg-6 viva-item">
+      <div class="card-dark viva-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="badge" style="background:#3b82f622;color:#3b82f6">${qa.cat}</span>
+          <span class="text-muted small">Q${i+1}</span>
+        </div>
+        <div class="viva-question">${qa.q}</div>
+        <div class="viva-answer">
+          <i class="bi bi-lightbulb me-1 text-warning"></i>
+          <span>${qa.a.replace(/\n/g, '<br/>')}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterViva(q) {
+  const filtered = q
+    ? VIVA_QA.filter(x => x.q.toLowerCase().includes(q.toLowerCase()) || x.a.toLowerCase().includes(q.toLowerCase()) || x.cat.toLowerCase().includes(q.toLowerCase()))
+    : VIVA_QA;
+  renderViva(filtered);
+}
+
+renderViva(VIVA_QA);
+</script>
+{% endblock %}

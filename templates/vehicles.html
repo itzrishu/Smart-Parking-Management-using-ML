@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Vehicles{% endblock %}
+{% block page_title %}<i class="bi bi-car-front me-2"></i>Vehicle Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div class="input-group search-group" style="max-width:340px">
+    <span class="input-group-text search-icon"><i class="bi bi-search"></i></span>
+    <input type="text" class="form-control form-control-dark" id="vehicle-search" placeholder="Search plate, owner, type…"/>
+  </div>
+  <button class="btn btn-primary-custom" onclick="openVehicleModal()">
+    <i class="bi bi-plus-lg me-1"></i> Register Vehicle
+  </button>
+</div>
+
+<div class="card-dark">
+  <div class="card-dark-body p-0">
+    <div class="table-responsive">
+      <table class="table-dark-custom">
+        <thead>
+          <tr>
+            <th>License Plate</th><th>Type</th><th>Owner</th>
+            <th>Contact</th><th>Email</th><th>Registered</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="vehicles-body">
+          <tr><td colspan="7" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Vehicle Modal -->
+<div class="modal fade" id="vehicleModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-dark">
+      <div class="modal-header">
+        <h5 class="modal-title" id="vehicleModalTitle">Register Vehicle</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="vehicle-id"/>
+        <div class="mb-3">
+          <label class="form-label">License Plate <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-dark text-uppercase" id="v-plate" placeholder="e.g. DL05AB1234" maxlength="15"/>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label">Vehicle Type <span class="text-danger">*</span></label>
+            <select class="form-select form-select-dark" id="v-type">
+              <option>Car</option><option>Motorcycle</option><option>SUV</option>
+              <option>Van</option><option>Truck</option><option>Bus</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Contact (10-digit) <span class="text-danger">*</span></label>
+            <input type="tel" class="form-control form-control-dark" id="v-contact" placeholder="9876543210" maxlength="10" pattern="[0-9]{10}"/>
+          </div>
+        </div>
+        <div class="mb-3 mt-3">
+          <label class="form-label">Owner Name <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-dark" id="v-owner" placeholder="Full name"/>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Email (optional)</label>
+          <input type="email" class="form-control form-control-dark" id="v-email" placeholder="owner@email.com"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary-custom" onclick="saveVehicle()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div class="modal fade" id="historyModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content modal-dark">
+      <div class="modal-header">
+        <h5 class="modal-title">Parking History</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="table-responsive">
+          <table class="table-dark-custom" id="history-table">
+            <thead>
+              <tr><th>Zone</th><th>Entry</th><th>Exit</th><th>Fee (₹)</th><th>Status</th></tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const vehicleModal = new bootstrap.Modal(document.getElementById('vehicleModal'));
+const historyModal = new bootstrap.Modal(document.getElementById('historyModal'));
+
+const TYPE_ICON = { Car:'bi-car-front', Motorcycle:'bi-bicycle', SUV:'bi-truck', Van:'bi-bus-front', Truck:'bi-truck-front', Bus:'bi-bus-front' };
+
+async function loadVehicles(q='') {
+  const r    = await fetch('/api/vehicles' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+  const vehs = await r.json();
+  const body = document.getElementById('vehicles-body');
+  if (!vehs.length) {
+    body.innerHTML = `<tr><td colspan="7" class="text-center py-5 text-muted">No vehicles found</td></tr>`;
+    return;
+  }
+  body.innerHTML = vehs.map(v => `
+    <tr>
+      <td><span class="badge-plate">${v.license_plate}</span></td>
+      <td><i class="bi ${TYPE_ICON[v.vehicle_type]||'bi-car-front'} me-1 text-primary"></i>${v.vehicle_type}</td>
+      <td>${v.owner_name}</td>
+      <td>${v.contact}</td>
+      <td>${v.email || '—'}</td>
+      <td>${v.created_at}</td>
+      <td>
+        <div class="d-flex gap-1">
+          <button class="btn btn-xs btn-icon" title="History" onclick="showHistory('${v.id}')"><i class="bi bi-clock-history"></i></button>
+          <button class="btn btn-xs btn-icon" title="Edit" onclick="editVehicle('${v.id}')"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-xs btn-icon text-danger" title="Delete" onclick="deleteVehicle('${v.id}', '${v.license_plate}')"><i class="bi bi-trash"></i></button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openVehicleModal(v=null) {
+  document.getElementById('vehicleModalTitle').textContent = v ? 'Edit Vehicle' : 'Register Vehicle';
+  document.getElementById('vehicle-id').value = v ? v.id : '';
+  document.getElementById('v-plate').value    = v ? v.license_plate : '';
+  document.getElementById('v-type').value     = v ? v.vehicle_type : 'Car';
+  document.getElementById('v-owner').value    = v ? v.owner_name : '';
+  document.getElementById('v-contact').value  = v ? v.contact : '';
+  document.getElementById('v-email').value    = v ? v.email : '';
+  document.getElementById('v-plate').disabled = !!v;  // plate not editable
+  vehicleModal.show();
+}
+
+async function editVehicle(id) {
+  const r = await fetch(`/api/vehicles/${id}`);
+  const v = await r.json();
+  openVehicleModal(v);
+}
+
+async function saveVehicle() {
+  const id   = document.getElementById('vehicle-id').value;
+  const body = {
+    license_plate: document.getElementById('v-plate').value.trim().toUpperCase(),
+    vehicle_type:  document.getElementById('v-type').value,
+    owner_name:    document.getElementById('v-owner').value.trim(),
+    contact:       document.getElementById('v-contact').value.trim(),
+    email:         document.getElementById('v-email').value.trim()
+  };
+  if (!body.license_plate || !body.owner_name || !body.contact)
+    return showToast('License plate, owner, and contact are required.', 'danger');
+  if (!/^[0-9]{10}$/.test(body.contact))
+    return showToast('Contact must be exactly 10 digits.', 'danger');
+
+  const url    = id ? `/api/vehicles/${id}` : '/api/vehicles';
+  const method = id ? 'PUT' : 'POST';
+  const r      = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data   = await r.json();
+  if (!r.ok) return showToast(data.error || 'Error saving vehicle', 'danger');
+  showToast(data.message || 'Vehicle saved!', 'success');
+  vehicleModal.hide();
+  loadVehicles();
+}
+
+async function deleteVehicle(id, plate) {
+  if (!confirm(`Remove vehicle ${plate}?`)) return;
+  const r    = await fetch(`/api/vehicles/${id}`, { method: 'DELETE' });
+  const data = await r.json();
+  if (!r.ok) return showToast(data.error || 'Delete failed', 'danger');
+  showToast('Vehicle deleted', 'success');
+  loadVehicles();
+}
+
+async function showHistory(id) {
+  const r    = await fetch(`/api/vehicles/${id}/history`);
+  const rows = await r.json();
+  const body = document.getElementById('history-body');
+  body.innerHTML = rows.length
+    ? rows.map(s => `<tr>
+        <td>${s.zone}</td><td>${s.entry_time}</td><td>${s.exit_time}</td>
+        <td>₹${s.fee}</td>
+        <td><span class="status-badge status-${s.status}">${s.status}</span></td>
+      </tr>`).join('')
+    : `<tr><td colspan="5" class="text-center py-4 text-muted">No history</td></tr>`;
+  historyModal.show();
+}
+
+// Search (debounced)
+let searchTimer;
+document.getElementById('vehicle-search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadVehicles(e.target.value), 350);
+});
+
+loadVehicles();
+</script>
+{% endblock %}

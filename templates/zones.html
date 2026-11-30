@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Parking Zones{% endblock %}
+{% block page_title %}<i class="bi bi-map me-2"></i>Parking Zones{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <p class="text-muted mb-0">Manage parking zones with rates and floor assignments.</p>
+  <button class="btn btn-primary-custom" onclick="openZoneModal()">
+    <i class="bi bi-plus-lg me-1"></i> Add Zone
+  </button>
+</div>
+
+<div class="row g-4" id="zones-grid">
+  <div class="col-12 text-center py-5">
+    <div class="spinner-border text-primary"></div>
+  </div>
+</div>
+
+<!-- Zone Modal -->
+<div class="modal fade" id="zoneModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-dark">
+      <div class="modal-header">
+        <h5 class="modal-title" id="zoneModalTitle">Add Zone</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="zone-id"/>
+        <div class="mb-3">
+          <label class="form-label">Zone Name</label>
+          <input type="text" class="form-control form-control-dark" id="zone-name" placeholder="e.g. Zone-G"/>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label">Floor</label>
+            <select class="form-select form-select-dark" id="zone-floor">
+              <option value="G">Ground (G)</option>
+              <option value="1">Floor 1</option>
+              <option value="2">Floor 2</option>
+              <option value="3">Floor 3</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Total Slots</label>
+            <input type="number" class="form-control form-control-dark" id="zone-slots" min="1" value="10"/>
+          </div>
+        </div>
+        <div class="row g-3 mt-1">
+          <div class="col-6">
+            <label class="form-label">Rate / Hour (₹)</label>
+            <input type="number" class="form-control form-control-dark" id="zone-rate" min="0" step="5" value="30"/>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Zone Type</label>
+            <select class="form-select form-select-dark" id="zone-type">
+              <option>Regular</option>
+              <option>Premium</option>
+              <option>Handicapped</option>
+              <option>EV</option>
+              <option>VIP</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary-custom" id="zone-save-btn" onclick="saveZone()">Save Zone</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const zoneModal = new bootstrap.Modal(document.getElementById('zoneModal'));
+
+const ZONE_TYPE_COLORS = {
+  Regular: '#3b82f6', Premium: '#8b5cf6',
+  Handicapped: '#06b6d4', EV: '#22c55e', VIP: '#f59e0b'
+};
+
+async function loadZones() {
+  const r     = await fetch('/api/zones');
+  const zones = await r.json();
+  const grid  = document.getElementById('zones-grid');
+  if (!zones.length) {
+    grid.innerHTML = '<div class="col-12"><div class="card-dark text-center py-5 text-muted">No zones found. Add your first zone!</div></div>';
+    return;
+  }
+  grid.innerHTML = zones.map(z => {
+    const color  = ZONE_TYPE_COLORS[z.zone_type] || '#3b82f6';
+    const total  = z.total_slots || 1;
+    const occ    = z.occupied_slots || 0;
+    const avail  = z.available_slots || 0;
+    const pct    = Math.round(occ / total * 100);
+    return `
+    <div class="col-sm-6 col-xl-4">
+      <div class="card-dark zone-card" style="border-top:3px solid ${color}">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <h5 class="mb-0 fw-bold">${z.zone_name}</h5>
+            <small class="text-muted">Floor ${z.floor} · ${z.zone_type}</small>
+          </div>
+          <span class="zone-badge" style="background:${color}22;color:${color}">${z.zone_type}</span>
+        </div>
+        <div class="zone-stats mb-3">
+          <div class="zone-stat"><span class="zone-stat-val">${z.total_slots}</span><span class="zone-stat-lbl">Total</span></div>
+          <div class="zone-stat"><span class="zone-stat-val text-success">${avail}</span><span class="zone-stat-lbl">Free</span></div>
+          <div class="zone-stat"><span class="zone-stat-val text-danger">${occ}</span><span class="zone-stat-lbl">Busy</span></div>
+          <div class="zone-stat"><span class="zone-stat-val text-warning">₹${z.rate_per_hour}</span><span class="zone-stat-lbl">/hr</span></div>
+        </div>
+        <div class="mb-3">
+          <div class="progress-label d-flex justify-content-between mb-1">
+            <small>Occupancy</small><small>${pct}%</small>
+          </div>
+          <div class="progress progress-dark">
+            <div class="progress-bar" role="progressbar"
+              style="width:${pct}%;background:${color}"
+              aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-primary-custom flex-fill" onclick="editZone('${z.id}')">
+            <i class="bi bi-pencil"></i> Edit
+          </button>
+          <button class="btn btn-sm btn-outline-danger-custom flex-fill" onclick="deleteZone('${z.id}', '${z.zone_name}')">
+            <i class="bi bi-trash"></i> Delete
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openZoneModal(zone=null) {
+  document.getElementById('zoneModalTitle').textContent = zone ? 'Edit Zone' : 'Add Zone';
+  document.getElementById('zone-id').value    = zone ? zone.id : '';
+  document.getElementById('zone-name').value  = zone ? zone.zone_name : '';
+  document.getElementById('zone-floor').value = zone ? zone.floor : 'G';
+  document.getElementById('zone-slots').value = zone ? zone.total_slots : 10;
+  document.getElementById('zone-rate').value  = zone ? zone.rate_per_hour : 30;
+  document.getElementById('zone-type').value  = zone ? zone.zone_type : 'Regular';
+  zoneModal.show();
+}
+
+async function editZone(id) {
+  const r = await fetch(`/api/zones/${id}`);
+  const z = await r.json();
+  openZoneModal(z);
+}
+
+async function saveZone() {
+  const id   = document.getElementById('zone-id').value;
+  const body = {
+    zone_name:    document.getElementById('zone-name').value.trim(),
+    floor:        document.getElementById('zone-floor').value,
+    total_slots:  parseInt(document.getElementById('zone-slots').value),
+    rate_per_hour:parseFloat(document.getElementById('zone-rate').value),
+    zone_type:    document.getElementById('zone-type').value
+  };
+  if (!body.zone_name) return showToast('Zone name required', 'danger');
+
+  const url    = id ? `/api/zones/${id}` : '/api/zones';
+  const method = id ? 'PUT' : 'POST';
+  const r      = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data   = await r.json();
+  if (!r.ok) return showToast(data.error || 'Error saving zone', 'danger');
+
+  showToast(data.message || 'Zone saved!', 'success');
+  zoneModal.hide();
+  loadZones();
+}
+
+async function deleteZone(id, name) {
+  if (!confirm(`Delete zone "${name}"? This cannot be undone.`)) return;
+  const r    = await fetch(`/api/zones/${id}`, { method: 'DELETE' });
+  const data = await r.json();
+  if (!r.ok) return showToast(data.error || 'Delete failed', 'danger');
+  showToast('Zone deleted', 'success');
+  loadZones();
+}
+
+loadZones();
+</script>
+{% endblock %}

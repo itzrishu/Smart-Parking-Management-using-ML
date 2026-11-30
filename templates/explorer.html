@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Database Explorer{% endblock %}
+{% block page_title %}<i class="bi bi-database me-2"></i>Database Explorer{% endblock %}
+
+{% block content %}
+<!-- Collections Overview -->
+<div class="row g-4 mb-4" id="collections-grid"></div>
+
+<div class="row g-4">
+  <!-- Left: Collection selector + Schema -->
+  <div class="col-lg-5">
+    <div class="card-dark mb-4">
+      <div class="card-dark-header"><i class="bi bi-collection me-2"></i>Sample Documents</div>
+      <div class="card-dark-body">
+        <select class="form-select form-select-dark mb-3" id="col-select" onchange="loadSample()">
+          <option value="">— Select Collection —</option>
+          <option value="vehicles">vehicles</option>
+          <option value="parking_zones">parking_zones</option>
+          <option value="parking_slots">parking_slots</option>
+          <option value="parking_sessions">parking_sessions</option>
+          <option value="detection_logs">detection_logs</option>
+          <option value="prediction_history">prediction_history</option>
+        </select>
+        <div id="sample-output" class="code-block" style="max-height:350px;overflow-y:auto">
+          Select a collection above to view sample documents.
+        </div>
+      </div>
+    </div>
+
+    <div class="card-dark">
+      <div class="card-dark-header"><i class="bi bi-shield-check me-2"></i>JSON Schema Validation</div>
+      <div class="card-dark-body">
+        <select class="form-select form-select-dark mb-3" id="schema-select" onchange="loadSchema()">
+          <option value="">— Select Collection —</option>
+          <option value="vehicles">vehicles</option>
+          <option value="parking_zones">parking_zones</option>
+          <option value="parking_slots">parking_slots</option>
+          <option value="parking_sessions">parking_sessions</option>
+          <option value="detection_logs">detection_logs</option>
+          <option value="prediction_history">prediction_history</option>
+        </select>
+        <div id="schema-output" class="code-block" style="max-height:300px;overflow-y:auto">
+          Select a collection to view its JSON Schema.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Aggregation Pipelines -->
+  <div class="col-lg-7">
+    <div class="card-dark mb-4">
+      <div class="card-dark-header"><i class="bi bi-funnel me-2"></i>Aggregation Pipelines</div>
+      <div class="card-dark-body">
+        <div id="pipeline-list" class="mb-3"></div>
+        <div id="pipeline-result" style="display:none">
+          <hr class="border-secondary"/>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 id="pipeline-title" class="mb-0 text-info"></h6>
+            <span id="pipeline-count" class="badge bg-primary"></span>
+          </div>
+          <div class="text-muted small mb-2" id="pipeline-desc"></div>
+          <div id="pipeline-output" class="code-block" style="max-height:400px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Indexes -->
+    <div class="card-dark">
+      <div class="card-dark-header"><i class="bi bi-lightning me-2"></i>Collection Indexes</div>
+      <div class="card-dark-body">
+        <select class="form-select form-select-dark mb-3" id="idx-select" onchange="loadIndexes()">
+          <option value="">— Select Collection —</option>
+          <option value="vehicles">vehicles</option>
+          <option value="parking_zones">parking_zones</option>
+          <option value="parking_slots">parking_slots</option>
+          <option value="parking_sessions">parking_sessions</option>
+          <option value="detection_logs">detection_logs</option>
+          <option value="prediction_history">prediction_history</option>
+        </select>
+        <div id="indexes-output"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const COLL_ICONS = {
+  vehicles: 'bi-car-front', parking_zones: 'bi-map',
+  parking_slots: 'bi-grid-3x3-gap', parking_sessions: 'bi-clock-history',
+  detection_logs: 'bi-camera-video', prediction_history: 'bi-cpu'
+};
+const COLL_COLORS = ['#3b82f6','#8b5cf6','#22c55e','#f59e0b','#06b6d4','#ec4899'];
+
+async function loadCollections() {
+  const r     = await fetch('/api/explorer/collections');
+  const colls = await r.json();
+  const grid  = document.getElementById('collections-grid');
+  grid.innerHTML = colls.map((c, i) => `
+    <div class="col-sm-6 col-xl-4">
+      <div class="card-dark db-collection-card" style="border-left:4px solid ${COLL_COLORS[i%6]}"
+           onclick="selectCollection('${c.name}')">
+        <div class="d-flex align-items-center gap-3">
+          <div class="db-icon" style="background:${COLL_COLORS[i%6]}22;color:${COLL_COLORS[i%6]}">
+            <i class="bi ${COLL_ICONS[c.name]||'bi-collection'}"></i>
+          </div>
+          <div>
+            <div class="fw-semibold">${c.name}</div>
+            <div class="text-muted small">${c.count.toLocaleString()} documents</div>
+          </div>
+        </div>
+        <div class="mt-2">
+          <small class="text-muted">${c.indexes.filter(x=>x!=='_id_').join(', ')||'_id_'}</small>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectCollection(name) {
+  document.getElementById('col-select').value = name;
+  loadSample();
+  document.getElementById('schema-select').value = name;
+  loadSchema();
+  document.getElementById('idx-select').value = name;
+  loadIndexes();
+}
+
+async function loadSample() {
+  const name = document.getElementById('col-select').value;
+  if (!name) return;
+  const el = document.getElementById('sample-output');
+  el.textContent = 'Loading…';
+  const r = await fetch(`/api/explorer/sample/${name}`);
+  const d = await r.json();
+  el.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+}
+
+async function loadSchema() {
+  const name = document.getElementById('schema-select').value;
+  if (!name) return;
+  const el = document.getElementById('schema-output');
+  el.textContent = 'Loading…';
+  const r = await fetch(`/api/explorer/schema/${name}`);
+  const d = await r.json();
+  el.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+}
+
+async function loadPipelines() {
+  const r     = await fetch('/api/explorer/pipelines');
+  const pipes = await r.json();
+  const el    = document.getElementById('pipeline-list');
+  el.innerHTML = pipes.map(p => `
+    <div class="pipeline-item" onclick="runPipeline('${p.name}', '${p.description}')">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-play-circle text-info"></i>
+        <div>
+          <div class="fw-semibold text-sm">${p.name.replace(/_/g,' ')}</div>
+          <div class="text-muted" style="font-size:11px">${p.description}</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function runPipeline(name, desc) {
+  const resultEl = document.getElementById('pipeline-result');
+  const output   = document.getElementById('pipeline-output');
+  resultEl.style.display = 'block';
+  document.getElementById('pipeline-title').textContent = name.replace(/_/g,' ');
+  document.getElementById('pipeline-desc').textContent = desc;
+  document.getElementById('pipeline-count').textContent = '…';
+  output.textContent = 'Running pipeline…';
+
+  const r = await fetch(`/api/explorer/pipeline/${name}`);
+  const d = await r.json();
+  document.getElementById('pipeline-count').textContent = `${d.count} results`;
+  output.innerHTML = `<pre>${JSON.stringify(d.results, null, 2)}</pre>`;
+  resultEl.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function loadIndexes() {
+  const name = document.getElementById('idx-select').value;
+  if (!name) return;
+  const el = document.getElementById('indexes-output');
+  el.textContent = 'Loading…';
+  const r = await fetch(`/api/explorer/indexes/${name}`);
+  const d = await r.json();
+  el.innerHTML = d.map(idx => `
+    <div class="index-row">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="fw-semibold text-info">${idx.name}</span>
+        <div class="d-flex gap-1">
+          ${idx.unique ? '<span class="badge bg-warning text-dark">unique</span>' : ''}
+          ${idx.expireAfterSeconds ? `<span class="badge bg-danger">TTL: ${idx.expireAfterSeconds}s</span>` : ''}
+        </div>
+      </div>
+      <div class="text-muted small">${JSON.stringify(idx.key)}</div>
+    </div>
+  `).join('');
+}
+
+loadCollections();
+loadPipelines();
+</script>
+{% endblock %}

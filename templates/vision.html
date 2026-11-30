@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Computer Vision{% endblock %}
+{% block page_title %}<i class="bi bi-camera-video me-2"></i>Computer Vision – Vehicle Detection{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Upload Panel -->
+  <div class="col-lg-5">
+    <div class="card-dark h-100">
+      <div class="card-dark-header">
+        <i class="bi bi-upload me-2"></i>Upload Parking Image / Video
+      </div>
+      <div class="card-dark-body">
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+          <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.bmp,.webp,.mp4,.avi,.mov" hidden/>
+          <div class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+          <p class="upload-text">Click or drag & drop image/video</p>
+          <p class="upload-sub">JPG, PNG, BMP, WEBP, MP4, AVI (max 50MB)</p>
+        </div>
+
+        <div id="preview-container" class="mt-3" style="display:none">
+          <img id="preview-img" class="img-fluid rounded mb-2" alt="Preview" style="max-height:200px;width:100%;object-fit:contain"/>
+          <div id="file-name" class="text-muted small text-center"></div>
+        </div>
+
+        <button class="btn btn-primary-custom w-100 mt-3" id="detect-btn" onclick="runDetection()" disabled>
+          <i class="bi bi-cpu me-2"></i>Run Vehicle Detection (YOLO)
+        </button>
+
+        <!-- Method info -->
+        <div class="info-box mt-3">
+          <i class="bi bi-info-circle me-2 text-info"></i>
+          Uses <strong>YOLOv8-nano</strong> (auto-downloaded) for vehicle detection.
+          Falls back to OpenCV HOG/Cascade if unavailable.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="col-lg-7">
+    <div class="card-dark h-100">
+      <div class="card-dark-header">
+        <i class="bi bi-binoculars me-2"></i>Detection Results
+      </div>
+      <div class="card-dark-body" id="results-panel">
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-camera2 fs-1 d-block mb-3"></i>
+          Upload an image to see detection results here
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Detection History -->
+<div class="card-dark mt-4">
+  <div class="card-dark-header">
+    <i class="bi bi-clock-history me-2"></i>Recent Detection Logs
+  </div>
+  <div class="card-dark-body p-0">
+    <div class="table-responsive">
+      <table class="table-dark-custom">
+        <thead>
+          <tr><th>Filename</th><th>Vehicles</th><th>Confidence</th><th>Method</th><th>Type</th><th>Timestamp</th></tr>
+        </thead>
+        <tbody id="logs-body">
+          <tr><td colspan="6" class="text-center py-4"><div class="spinner-border spinner-border-sm"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let selectedFile = null;
+
+// Drag & drop
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  selectedFile = file;
+  document.getElementById('file-name').textContent = file.name + ' (' + (file.size/1024/1024).toFixed(2) + ' MB)';
+  document.getElementById('preview-container').style.display = 'block';
+  document.getElementById('detect-btn').disabled = false;
+
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('preview-img').src = e.target.result;
+      document.getElementById('preview-img').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  } else {
+    document.getElementById('preview-img').src = '/static/css/video-placeholder.png';
+  }
+}
+
+async function runDetection() {
+  if (!selectedFile) return showToast('No file selected', 'danger');
+
+  const btn = document.getElementById('detect-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Detecting…';
+
+  const form = new FormData();
+  form.append('file', selectedFile);
+
+  const resultsEl = document.getElementById('results-panel');
+  resultsEl.innerHTML = `
+    <div class="text-center py-5">
+      <div class="spinner-border text-primary mb-3"></div>
+      <div class="text-muted">Running YOLO inference…</div>
+    </div>`;
+
+  try {
+    const r    = await fetch('/api/vision/detect', { method: 'POST', body: form });
+    const data = await r.json();
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-cpu me-2"></i>Run Vehicle Detection (YOLO)';
+
+    if (!r.ok) {
+      resultsEl.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+      return;
+    }
+
+    const vehicles = data.detected_count;
+    const conf     = (data.confidence_avg * 100).toFixed(1);
+    let html = `
+      <div class="row g-3 mb-4">
+        <div class="col-4">
+          <div class="result-stat">
+            <div class="result-stat-val text-warning">${vehicles}</div>
+            <div class="result-stat-lbl">Vehicles Detected</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="result-stat">
+            <div class="result-stat-val text-info">${conf}%</div>
+            <div class="result-stat-lbl">Avg Confidence</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="result-stat">
+            <div class="result-stat-val text-success">${data.source_type}</div>
+            <div class="result-stat-lbl">Source Type</div>
+          </div>
+        </div>
+      </div>
+      <div class="text-muted small mb-3"><i class="bi bi-info-circle me-1"></i>Method: ${data.method}</div>`;
+
+    if (data.annotated_image) {
+      html += `<img src="${data.annotated_image}" class="img-fluid rounded mb-3" alt="Annotated" style="max-height:300px;width:100%;object-fit:contain"/>`;
+    }
+
+    if (data.detections && data.detections.length) {
+      html += `<h6 class="mb-2">Detection List</h6>
+      <div class="detection-list">
+        ${data.detections.slice(0,15).map(d =>
+          `<div class="detection-item">
+            <span class="detection-class">${d.class}</span>
+            <span class="detection-conf">${(d.confidence*100).toFixed(0)}%</span>
+            <span class="detection-bbox text-muted small">[${d.bbox.join(', ')}]</span>
+          </div>`
+        ).join('')}
+      </div>`;
+    }
+
+    resultsEl.innerHTML = html;
+    showToast(`Detected ${vehicles} vehicle(s)!`, 'success');
+    loadLogs();
+
+  } catch(e) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-cpu me-2"></i>Run Vehicle Detection (YOLO)';
+    resultsEl.innerHTML = `<div class="alert alert-danger">Detection failed: ${e.message}</div>`;
+  }
+}
+
+async function loadLogs() {
+  const r    = await fetch('/api/vision/logs');
+  const logs = await r.json();
+  const body = document.getElementById('logs-body');
+  body.innerHTML = logs.length
+    ? logs.map(l => `<tr>
+        <td><i class="bi bi-file-image me-1 text-info"></i>${l.filename}</td>
+        <td><span class="badge bg-warning text-dark">${l.detected_count}</span></td>
+        <td>${l.confidence_avg ? (l.confidence_avg*100).toFixed(1)+'%' : '—'}</td>
+        <td><small>${l.method || 'YOLO'}</small></td>
+        <td><span class="status-badge status-${l.source_type}">${l.source_type}</span></td>
+        <td>${l.timestamp}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="6" class="text-center py-4 text-muted">No detection logs yet</td></tr>`;
+}
+
+loadLogs();
+</script>
+{% endblock %}
