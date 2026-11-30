@@ -1,6 +1,10 @@
-# Intelligent Smart Parking Management and Availability Prediction System
+# Smart Parking, Made Simpler
 
-An intelligent parking management and availability-prediction product for operating parking zones, registering vehicles, tracking entry/exit, and forecasting occupancy. It is built with Python and Flask, uses MongoDB through PyMongo as its NoSQL data store, and uses Bootstrap/JavaScript for the interface, OpenCV with YOLOv8 for vehicle detection, and a scikit-learn Random Forest trained on historical parking records. Developed for the LPU CSE494 CA2 assignment.
+Manage parking from one dashboard: assign slots as vehicles arrive, calculate fees when they leave, and see which zones are busy. Built with Flask and MongoDB, with OpenCV/YOLO vehicle detection and a Random Forest availability forecast.
+
+**At a glance:** parking and vehicle management · live analytics · computer vision · MongoDB-backed history
+
+LPU CSE494 CA2 project.
 
 ## Features
 
