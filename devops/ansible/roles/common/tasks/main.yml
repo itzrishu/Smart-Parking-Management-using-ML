@@ -1,0 +1,28 @@
+---
+- name: Install base administration and Python packages
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-venv
+      - python3-pip
+      - build-essential
+      - libgl1
+      - libglib2.0-0
+      - curl
+      - git
+      - rsync
+      - ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Permit SSH through UFW
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+
+- name: Enable UFW with inbound traffic denied by default
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

@@ -1,0 +1,9 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart Smart Parking
+  ansible.builtin.systemd:
+    name: smartparking
+    state: restarted

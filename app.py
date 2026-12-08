@@ -4,6 +4,7 @@ Smart Parking Management & Availability Prediction System
 LPU CSE494 – CA2
 """
 import os
+from datetime import datetime, timezone
 from flask import Flask, render_template, jsonify
 from config import (SECRET_KEY, DEBUG, PORT, UPLOAD_FOLDER,
                     MAX_CONTENT_LENGTH, get_db, test_connection)
@@ -42,6 +43,18 @@ app.register_blueprint(explorer_bp)
 @app.route("/docs")
 def docs():
     return render_template("docs.html")
+
+
+@app.route("/health")
+def health():
+    """Expose application and database readiness for monitoring systems."""
+    database_ok = test_connection()
+    return jsonify({
+        "status": "ok" if database_ok else "degraded",
+        "application": "ok",
+        "database": "ok" if database_ok else "unavailable",
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }), 200 if database_ok else 503
 
 # ─── Error Handlers ───────────────────────────────────────────────────────────
 @app.errorhandler(404)

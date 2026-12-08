@@ -5,6 +5,10 @@ Manage parking from one dashboard: assign slots as vehicles arrive, calculate fe
 **At a glance:** parking and vehicle management · live analytics · computer vision · MongoDB-backed history
 
 
+## DevOps Extension
+
+This repository now includes a DevOps implementation around the existing application: Terraform AWS infrastructure, Ansible deployment roles, standalone Puppet manifests, Nagios Core/NRPE checks, and a live Flask/MongoDB health panel. Start with the [DevOps lab guide](devops/README.md) for step-by-step installation and demonstrations. The [DevOps project report](devops/PROJECT_REPORT.md) includes the university submission sections and clearly identifies tests that still need to be run on your own Linux hosts.
+
 ## Features
 
 - Dashboard metrics for total, occupied, available, reserved, and maintenance slots.

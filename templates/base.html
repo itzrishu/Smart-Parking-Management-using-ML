@@ -160,12 +160,13 @@
     document.getElementById('main-content').classList.toggle('expanded');
   });
 
-  // Check DB connectivity and update status dot
-  fetch('/api/dashboard/stats')
-    .then(r => {
+  // Use the lightweight health endpoint for the MongoDB indicator.
+  fetch('/health')
+    .then(r => r.json().then(data => ({ response: r, data })))
+    .then(({ response, data }) => {
       const dot  = document.querySelector('.status-dot');
       const text = document.querySelector('.status-text');
-      if (r.ok) {
+      if (response.ok && data.database === 'ok') {
         dot.style.background  = '#22c55e';
         text.textContent = 'MongoDB ✓';
       } else {

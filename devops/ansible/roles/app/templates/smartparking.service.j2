@@ -1,0 +1,19 @@
+[Unit]
+Description=Smart Parking Flask application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_service_user }}
+Group={{ app_service_user }}
+WorkingDirectory={{ app_directory }}
+EnvironmentFile=/etc/smartparking.env
+ExecStart={{ app_directory }}/.venv/bin/gunicorn --workers 2 --bind 0.0.0.0:{{ flask_port }} app:app
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

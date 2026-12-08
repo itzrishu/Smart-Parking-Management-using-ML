@@ -1,0 +1,9 @@
+# Copy this file to deployment.yml and replace the example values.
+# Encrypt deployment.yml with: ansible-vault encrypt vars/deployment.yml
+mongodb_uri: "mongodb://YOUR_MONGODB_HOST:27017/"
+mongodb_database: "smart_parking_db"
+flask_secret_key: "REPLACE_WITH_A_RANDOM_SECRET"
+flask_port: 5000
+admin_cidr: "203.0.113.10/32"
+app_directory: "/opt/smartparking"
+app_service_user: "smartparking"

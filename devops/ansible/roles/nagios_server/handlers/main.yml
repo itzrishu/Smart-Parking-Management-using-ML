@@ -1,0 +1,5 @@
+---
+- name: Restart Nagios
+  ansible.builtin.systemd:
+    name: nagios4
+    state: restarted

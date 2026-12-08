@@ -1,0 +1,64 @@
+---
+- name: Install NRPE agent and standard monitoring plugins
+  ansible.builtin.apt:
+    name:
+      - nagios-nrpe-server
+      - monitoring-plugins-basic
+    state: present
+    update_cache: true
+
+- name: Allow NRPE to listen on the application host network interface
+  ansible.builtin.lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^server_address='
+    line: 'server_address=0.0.0.0'
+  notify: Restart NRPE
+
+- name: Restrict NRPE requests to localhost and Nagios server
+  ansible.builtin.lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^allowed_hosts='
+    line: "allowed_hosts=127.0.0.1,{{ hostvars[groups['nagios'][0]].nagios_address | default(hostvars[groups['nagios'][0]].ansible_host) }}"
+  notify: Restart NRPE
+
+- name: Install custom monitoring check scripts
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../nagios/plugins/{{ item }}"
+    dest: "/usr/local/lib/nagios/plugins/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - check_app_health.py
+    - check_memory.sh
+    - check_uptime.sh
+  notify: Restart NRPE
+
+- name: Configure remote check commands
+  ansible.builtin.copy:
+    dest: /etc/nagios/nrpe.d/smartparking.cfg
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      command[check_load]=/usr/lib/nagios/plugins/check_load -w 1.5,1.0,0.8 -c 3.0,2.0,1.5
+      command[check_disk]=/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
+      command[check_memory]=/usr/local/lib/nagios/plugins/check_memory.sh
+      command[check_uptime]=/usr/local/lib/nagios/plugins/check_uptime.sh
+      command[check_application]=/usr/local/lib/nagios/plugins/check_app_health.py --component application --url http://127.0.0.1:{{ flask_port }}/health
+      command[check_mongodb]=/usr/local/lib/nagios/plugins/check_app_health.py --component database --url http://127.0.0.1:{{ flask_port }}/health
+  notify: Restart NRPE
+
+- name: Allow NRPE only from the Nagios server through UFW
+  community.general.ufw:
+    rule: allow
+    port: "5666"
+    proto: tcp
+    src: "{{ hostvars[groups['nagios'][0]].nagios_address | default(hostvars[groups['nagios'][0]].ansible_host) }}"
+
+- name: Enable and start NRPE
+  ansible.builtin.systemd:
+    name: nagios-nrpe-server
+    enabled: true
+    state: started
+    daemon_reload: true

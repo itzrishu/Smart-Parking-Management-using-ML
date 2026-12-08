@@ -1,0 +1,112 @@
+---
+- name: Create the application service account
+  ansible.builtin.user:
+    name: "{{ app_service_user }}"
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Create application directory
+  ansible.builtin.file:
+    path: "{{ app_directory }}"
+    state: directory
+    owner: "{{ app_service_user }}"
+    group: "{{ app_service_user }}"
+    mode: "0750"
+
+- name: Copy existing Smart Parking project from the Ansible controller
+  ansible.posix.synchronize:
+    src: "{{ playbook_dir }}/../../../"
+    dest: "{{ app_directory }}/"
+    archive: true
+    delete: true
+    rsync_path: "sudo -n rsync"
+    rsync_opts:
+      - "--exclude=.git/"
+      - "--exclude=.venv/"
+      - "--exclude=__pycache__/"
+      - "--exclude=.env"
+      - "--exclude=*.pyc"
+      - "--exclude=*.pkl"
+      - "--exclude=devops/"
+      - "--exclude=static/uploads/*"
+
+- name: Set application files to the service account
+  ansible.builtin.file:
+    path: "{{ app_directory }}"
+    state: directory
+    owner: "{{ app_service_user }}"
+    group: "{{ app_service_user }}"
+    recurse: true
+
+- name: Create Python virtual environment
+  ansible.builtin.command:
+    cmd: "python3 -m venv {{ app_directory }}/.venv"
+    creates: "{{ app_directory }}/.venv/bin/activate"
+
+- name: Install application Python requirements
+  ansible.builtin.pip:
+    requirements: "{{ app_directory }}/requirements.txt"
+    virtualenv: "{{ app_directory }}/.venv"
+    extra_args: --no-cache-dir
+
+- name: Create protected application environment file
+  ansible.builtin.template:
+    src: smartparking.env.j2
+    dest: /etc/smartparking.env
+    owner: root
+    group: "{{ app_service_user }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart Smart Parking
+
+- name: Install Smart Parking systemd unit
+  ansible.builtin.template:
+    src: smartparking.service.j2
+    dest: /etc/systemd/system/smartparking.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart Smart Parking
+
+- name: Initialize MongoDB collections and indexes
+  ansible.builtin.command:
+    cmd: "{{ app_directory }}/.venv/bin/python -c 'from app import initialize; initialize()'"
+    chdir: "{{ app_directory }}"
+  environment:
+    MONGO_URI: "{{ mongodb_uri }}"
+    MONGO_DB_NAME: "{{ mongodb_database }}"
+  changed_when: false
+  no_log: true
+
+- name: Allow application HTTP port from administrator network
+  community.general.ufw:
+    rule: allow
+    port: "{{ flask_port | string }}"
+    proto: tcp
+    src: "{{ admin_cidr }}"
+
+- name: Enable and start Smart Parking service
+  ansible.builtin.systemd:
+    name: smartparking
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Verify the application health endpoint
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ flask_port }}/health"
+    return_content: true
+    status_code: [200, 503]
+  register: app_health
+  retries: 12
+  delay: 5
+  until: app_health.status in [200, 503]
+
+- name: Require MongoDB to be reachable for a healthy deployment
+  ansible.builtin.assert:
+    that:
+      - app_health.json.database == 'ok'
+    fail_msg: "Flask is responding, but MongoDB is unavailable. Check mongodb_uri and database access."

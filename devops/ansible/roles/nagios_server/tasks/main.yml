@@ -1,0 +1,41 @@
+---
+- name: Install Nagios Core, Apache, NRPE client, and plugins
+  ansible.builtin.apt:
+    name:
+      - nagios4
+      - nagios-nrpe-plugin
+      - monitoring-plugins-basic
+      - apache2
+      - apache2-utils
+    state: present
+    update_cache: true
+
+- name: Install Smart Parking Nagios host and service checks
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../../nagios/config/smartparking.cfg.j2"
+    dest: /etc/nagios4/conf.d/smartparking.cfg
+    owner: root
+    group: nagios
+    mode: "0644"
+  notify: Restart Nagios
+
+- name: Validate Nagios configuration before enabling services
+  ansible.builtin.command:
+    cmd: /usr/sbin/nagios4 -v /etc/nagios4/nagios.cfg
+  changed_when: false
+
+- name: Allow Nagios web dashboard through UFW
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+    src: "{{ admin_cidr }}"
+
+- name: Enable and start Nagios Core and Apache
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - nagios4
+    - apache2

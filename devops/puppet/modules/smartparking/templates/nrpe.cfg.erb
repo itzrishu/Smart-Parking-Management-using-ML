@@ -1,0 +1,6 @@
+command[check_load]=/usr/lib/nagios/plugins/check_load -w 1.5,1.0,0.8 -c 3.0,2.0,1.5
+command[check_disk]=/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
+command[check_memory]=/usr/local/lib/nagios/plugins/check_memory.sh
+command[check_uptime]=/usr/local/lib/nagios/plugins/check_uptime.sh
+command[check_application]=/usr/local/lib/nagios/plugins/check_app_health.py --component application --url http://127.0.0.1:5000/health
+command[check_mongodb]=/usr/local/lib/nagios/plugins/check_app_health.py --component database --url http://127.0.0.1:5000/health

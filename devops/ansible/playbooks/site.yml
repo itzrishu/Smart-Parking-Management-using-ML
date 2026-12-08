@@ -1,0 +1,25 @@
+---
+- name: Configure application and monitoring hosts
+  hosts: all
+  become: true
+  vars_files:
+    - ../vars/deployment.yml
+  roles:
+    - common
+
+- name: Deploy Smart Parking and Nagios agent
+  hosts: app
+  become: true
+  vars_files:
+    - ../vars/deployment.yml
+  roles:
+    - app
+    - nagios_agent
+
+- name: Install Nagios Core and configure checks
+  hosts: nagios
+  become: true
+  vars_files:
+    - ../vars/deployment.yml
+  roles:
+    - nagios_server

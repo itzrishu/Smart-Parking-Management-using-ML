@@ -5,3 +5,12 @@ __pycache__/
 ml/models/*.pkl
 static/uploads/*
 !static/uploads/.gitkeep
+devops/ansible/vars/deployment.yml
+devops/ansible/vars/*.vault.yml
+devops/terraform/.terraform/
+devops/terraform/*.tfstate
+devops/terraform/*.tfstate.*
+devops/terraform/crash.log
+devops/terraform/*.tfplan
+devops/terraform/*.tfvars
+!devops/terraform/terraform.tfvars.example

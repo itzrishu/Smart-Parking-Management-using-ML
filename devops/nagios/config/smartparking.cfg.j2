@@ -1,0 +1,54 @@
+define host {
+    use                     generic-host
+    host_name               smartparking-app
+    alias                   Smart Parking application server
+    address                 {{ hostvars[groups['app'][0]].nagios_address | default(hostvars[groups['app'][0]].ansible_host) }}
+    check_command           check-host-alive
+}
+
+define command {
+    command_name            check_nrpe_smartparking
+    command_line            /usr/lib/nagios/plugins/check_nrpe -H $HOSTADDRESS$ -c $ARG1$
+}
+
+define service {
+    use                     generic-service
+    host_name               smartparking-app
+    service_description     CPU load
+    check_command           check_nrpe_smartparking!check_load
+}
+
+define service {
+    use                     generic-service
+    host_name               smartparking-app
+    service_description     Memory available
+    check_command           check_nrpe_smartparking!check_memory
+}
+
+define service {
+    use                     generic-service
+    host_name               smartparking-app
+    service_description     Root disk space
+    check_command           check_nrpe_smartparking!check_disk
+}
+
+define service {
+    use                     generic-service
+    host_name               smartparking-app
+    service_description     Host uptime
+    check_command           check_nrpe_smartparking!check_uptime
+}
+
+define service {
+    use                     generic-service
+    host_name               smartparking-app
+    service_description     Flask application
+    check_command           check_nrpe_smartparking!check_application
+}
+
+define service {
+    use                     generic-service
+    host_name               smartparking-app
+    service_description     MongoDB connectivity
+    check_command           check_nrpe_smartparking!check_mongodb
+}
